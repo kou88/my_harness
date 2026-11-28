@@ -312,6 +312,12 @@ struct AIEvent: Codable, Identifiable, Hashable {
     let data: [String: AIJSON]
     let createdAt: String
     var id: Int { seq }
+    var isProviderReasoningSummary: Bool {
+        // Some adapters use the upstream summary event name for raw reasoning.
+        // Require a producer to affirm provenance beyond that event name.
+        type == "reasoning.delta" && data["kind"] == .string("provider_summary")
+            && !text("summaryId").isEmpty
+    }
     func requiredText(_ key: String) throws -> String {
         guard case .string(let text) = data[key] else { throw AIContractError.malformedEvent }
         return text
@@ -399,6 +405,48 @@ enum AITraceEntry: Identifiable {
     }
 }
 
+enum AIActivityPreview {
+    static func text(for entries: [AITraceEntry], isActive: Bool) -> String? {
+        // An unfinished tool is still working even if a later event is shown.
+        if isActive, let tool = entries.reversed().compactMap(toolValue).first(where: { !$0.completed }) {
+            return "\(label(for: tool.name))を実行中"
+        }
+        if isActive, case .reasoning? = entries.last {
+            return "モデルが推論中"
+        }
+        if let tool = entries.reversed().compactMap(toolValue).first {
+            let prefix = isActive ? "直近: " : ""
+            return prefix + label(for: tool.name)
+        }
+        if case .reasoning? = entries.last { return "モデルの推論" }
+        return nil
+    }
+
+    private static func toolValue(_ entry: AITraceEntry) -> AITool? {
+        if case .tool(_, let tool) = entry { return tool }
+        return nil
+    }
+
+    private static func label(for name: String) -> String {
+        switch name {
+        case "web_search", "search_web": return "ウェブ検索"
+        case "web_extract", "browser_navigate", "web_fetch": return "ウェブページの確認"
+        case "search_files", "grep", "glob": return "ファイル検索"
+        case "read", "read_file": return "ファイルの読み取り"
+        case "edit", "write", "patch", "apply_patch", "write_file": return "ファイルの変更"
+        case "terminal", "bash": return "コマンド"
+        case "execute_code": return "コード"
+        default:
+            // Tool identifiers are useful; arguments, outputs and reasoning are not preview data.
+            let identifier = name.prefix(64)
+            return !identifier.isEmpty && identifier.utf8.allSatisfy {
+                (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
+                  || [45, 46, 58, 95].contains($0)
+            } ? String(identifier) : "ツール"
+        }
+    }
+}
+
 enum AITraceTimelineSection: Identifiable {
     case activities(firstSeq: Int, entries: [AITraceEntry])
     case message(firstSeq: Int, text: String)
@@ -411,9 +459,30 @@ enum AITraceTimelineSection: Identifiable {
     }
 }
 
+struct AIReasoningSummary: Identifiable, Equatable {
+    let id: String
+    var text: String
+}
+
 struct AITrace {
     let events: [AIEvent]
     var reasoning: String { events.filter { $0.type == "reasoning.delta" }.map { $0.text("text") }.joined() }
+    var providerReasoningSummaries: [AIReasoningSummary] {
+        var summaries: [AIReasoningSummary] = []
+        var indexes: [String: Int] = [:]
+        for event in events where event.isProviderReasoningSummary {
+            let id = event.text("summaryId")
+            let delta = event.text("text")
+            guard !delta.isEmpty else { continue }
+            if let index = indexes[id] {
+                summaries[index].text.append(delta)
+            } else {
+                indexes[id] = summaries.count
+                summaries.append(AIReasoningSummary(id: id, text: delta))
+            }
+        }
+        return summaries
+    }
     var status: String {
         guard let event = events.last(where: { $0.type == "status" }), event.data["done"] == .bool(false) else { return "" }
         return event.text("description")
@@ -456,6 +525,7 @@ struct AITrace {
                 }
                 reasoningIndex = nil
             case "reasoning.delta":
+                guard !event.isProviderReasoningSummary else { continue }
                 let delta = event.text("text")
                 if let index = reasoningIndex,
                    case .reasoning(let firstSeq, let text) = entries[index] {

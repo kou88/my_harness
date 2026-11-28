@@ -123,6 +123,20 @@ private struct AIRunMessage: View {
                         .accessibilityIdentifier("AI.runStatus")
                 }.padding(.bottom, 10)
             }
+            let summaries = trace.providerReasoningSummaries
+            if !summaries.isEmpty {
+                AITraceDisclosure(title: "リーズニングサマリー", icon: "sparkle", completed: !run.isActive) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(summaries) { summary in
+                            Text(verbatim: summary.text)
+                                .font(.callout).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.bottom, 8)
+                .accessibilityIdentifier("AI.reasoningSummary")
+            }
             ForEach(timelineSections) { section in
                 switch section {
                 case .activities(let firstSeq, let entries):
@@ -202,7 +216,8 @@ private struct AITraceActivityGroup: View {
 
     var body: some View {
         AITraceDisclosure(title: (isActive ? "作業中" : "作業内容") + " · \(entries.count)件",
-            icon: "list.bullet", completed: !isActive) {
+            icon: "list.bullet", completed: !isActive,
+            preview: AIActivityPreview.text(for: entries, isActive: isActive)) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(entries) { entry in
                     switch entry {
@@ -241,6 +256,7 @@ struct AITraceDisclosure<Content: View>: View {
     let title: String
     let icon: String
     let completed: Bool
+    var preview: String? = nil
     @ViewBuilder let content: () -> Content
     @State private var expanded = false
     var body: some View {
@@ -249,12 +265,19 @@ struct AITraceDisclosure<Content: View>: View {
                 HStack(spacing: 7) {
                     Image(systemName: completed && icon != "sparkle" ? "checkmark.circle" : icon)
                         .foregroundStyle(completed && icon != "sparkle" ? Color(red: 0.36, green: 0.77, blue: 0.6) : AIChatStyle.muted)
-                    Text(title).lineLimit(1).truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).lineLimit(1).truncationMode(.middle)
+                        if let preview {
+                            Text(preview).font(.caption).lineLimit(2)
+                                .accessibilityIdentifier("AI.activityPreview")
+                        }
+                    }
                     Spacer(minLength: 4)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11))
                 }.font(.system(size: 14)).foregroundStyle(AIChatStyle.muted).frame(minHeight: 30)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(title + (expanded ? "を閉じる" : "を開く"))
+                .accessibilityValue(preview ?? "")
             if expanded { content().padding(.bottom, 8) }
         }
     }
