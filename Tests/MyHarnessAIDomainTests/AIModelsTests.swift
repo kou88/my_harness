@@ -170,3 +170,31 @@ private func run() -> AIRun {
     #expect(context.harness == .deepseek)
     #expect(try JSONDecoder().decode(AIContext.self, from: JSONEncoder().encode(context)).harness == .deepseek)
 }
+
+@Test func activityPreviewTracksToolStartResultAndResumedReasoning() {
+    let call = event(1, "tool.call", ["id": .string("search"), "name": .string("web_search"),
+        "arguments": .string("not included in preview")])
+    let result = event(2, "tool.result", ["id": .string("search"), "output": .string("not included in preview")])
+    let reasoning = event(3, "reasoning.delta", ["text": .string("not included in preview")])
+
+    let working = AITrace(events: [call]).timeline(displayedOutput: "")
+    #expect(AIActivityPreview.text(for: working, isActive: true) == "ウェブ検索を実行中")
+    let completed = AITrace(events: [call, result]).timeline(displayedOutput: "")
+    #expect(AIActivityPreview.text(for: completed, isActive: true) == "直近: ウェブ検索")
+    let resumed = AITrace(events: [call, result, reasoning]).timeline(displayedOutput: "")
+    #expect(AIActivityPreview.text(for: resumed, isActive: true) == "モデルが推論中")
+    #expect(AIActivityPreview.text(for: resumed, isActive: false) == "ウェブ検索")
+}
+
+@Test func activityPreviewDoesNotExposePayloadsOrInventActivity() {
+    let reason = AITraceEntry.reasoning(firstSeq: 1, text: "not included in preview")
+    let named = AITraceEntry.tool(firstSeq: 2, value: AITool(id: "c1", name: "mcp__custom",
+        arguments: "not included in preview", output: "", completed: false))
+    let unnamed = AITraceEntry.tool(firstSeq: 3, value: AITool(id: "c2", name: "invalid display text",
+        arguments: "", output: "", completed: false))
+
+    #expect(AIActivityPreview.text(for: [], isActive: true) == nil)
+    #expect(AIActivityPreview.text(for: [reason], isActive: false) == "モデルの推論")
+    #expect(AIActivityPreview.text(for: [named, reason], isActive: true) == "mcp__customを実行中")
+    #expect(AIActivityPreview.text(for: [unnamed], isActive: true) == "ツールを実行中")
+}

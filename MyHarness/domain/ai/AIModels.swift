@@ -399,6 +399,48 @@ enum AITraceEntry: Identifiable {
     }
 }
 
+enum AIActivityPreview {
+    static func text(for entries: [AITraceEntry], isActive: Bool) -> String? {
+        // An unfinished tool is still working even if a later event is shown.
+        if isActive, let tool = entries.reversed().compactMap(toolValue).first(where: { !$0.completed }) {
+            return "\(label(for: tool.name))を実行中"
+        }
+        if isActive, case .reasoning? = entries.last {
+            return "モデルが推論中"
+        }
+        if let tool = entries.reversed().compactMap(toolValue).first {
+            let prefix = isActive ? "直近: " : ""
+            return prefix + label(for: tool.name)
+        }
+        if case .reasoning? = entries.last { return "モデルの推論" }
+        return nil
+    }
+
+    private static func toolValue(_ entry: AITraceEntry) -> AITool? {
+        if case .tool(_, let tool) = entry { return tool }
+        return nil
+    }
+
+    private static func label(for name: String) -> String {
+        switch name {
+        case "web_search", "search_web": return "ウェブ検索"
+        case "web_extract", "browser_navigate", "web_fetch": return "ウェブページの確認"
+        case "search_files", "grep", "glob": return "ファイル検索"
+        case "read", "read_file": return "ファイルの読み取り"
+        case "edit", "write", "patch", "apply_patch", "write_file": return "ファイルの変更"
+        case "terminal", "bash": return "コマンド"
+        case "execute_code": return "コード"
+        default:
+            // Tool identifiers are useful; arguments, outputs and reasoning are not preview data.
+            let identifier = name.prefix(64)
+            return !identifier.isEmpty && identifier.utf8.allSatisfy {
+                (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
+                  || [45, 46, 58, 95].contains($0)
+            } ? String(identifier) : "ツール"
+        }
+    }
+}
+
 enum AITraceTimelineSection: Identifiable {
     case activities(firstSeq: Int, entries: [AITraceEntry])
     case message(firstSeq: Int, text: String)
