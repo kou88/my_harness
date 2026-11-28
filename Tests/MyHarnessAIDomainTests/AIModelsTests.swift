@@ -198,3 +198,19 @@ private func run() -> AIRun {
     #expect(AIActivityPreview.text(for: [named, reason], isActive: true) == "mcp__customを実行中")
     #expect(AIActivityPreview.text(for: [unnamed], isActive: true) == "ツールを実行中")
 }
+
+@Test func providerReasoningSummaryPreservesTextAndDoesNotPromoteLegacyReasoning() {
+    let trace = AITrace(events: [
+        event(1, "reasoning.delta", ["text": .string("generic reasoning")]),
+        event(2, "reasoning.delta", ["kind": .string("provider_summary"), "summaryId": .string("a"), "text": .string(" 最初\n")]),
+        event(3, "reasoning.delta", ["kind": .string("provider_summary"), "summaryId": .string("b"), "text": .string("**そのまま**")]),
+        event(4, "reasoning.delta", ["kind": .string("provider_summary"), "summaryId": .string("a"), "text": .string("次 ")]),
+        event(5, "reasoning.delta", ["kind": .string("provider_summary"), "text": .string("missing ID")]),
+    ])
+    #expect(trace.providerReasoningSummaries == [
+        AIReasoningSummary(id: "a", text: " 最初\n次 "),
+        AIReasoningSummary(id: "b", text: "**そのまま**"),
+    ])
+    #expect(trace.timeline(displayedOutput: "").map(\.id) == ["reasoning.1"])
+    #expect(AITrace(events: [event(1, "reasoning.delta", ["text": .string("generic reasoning")])]).providerReasoningSummaries.isEmpty)
+}

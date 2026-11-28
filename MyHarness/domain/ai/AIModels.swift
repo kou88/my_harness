@@ -312,6 +312,12 @@ struct AIEvent: Codable, Identifiable, Hashable {
     let data: [String: AIJSON]
     let createdAt: String
     var id: Int { seq }
+    var isProviderReasoningSummary: Bool {
+        // Some adapters use the upstream summary event name for raw reasoning.
+        // Require a producer to affirm provenance beyond that event name.
+        type == "reasoning.delta" && data["kind"] == .string("provider_summary")
+            && !text("summaryId").isEmpty
+    }
     func requiredText(_ key: String) throws -> String {
         guard case .string(let text) = data[key] else { throw AIContractError.malformedEvent }
         return text
@@ -453,9 +459,30 @@ enum AITraceTimelineSection: Identifiable {
     }
 }
 
+struct AIReasoningSummary: Identifiable, Equatable {
+    let id: String
+    var text: String
+}
+
 struct AITrace {
     let events: [AIEvent]
     var reasoning: String { events.filter { $0.type == "reasoning.delta" }.map { $0.text("text") }.joined() }
+    var providerReasoningSummaries: [AIReasoningSummary] {
+        var summaries: [AIReasoningSummary] = []
+        var indexes: [String: Int] = [:]
+        for event in events where event.isProviderReasoningSummary {
+            let id = event.text("summaryId")
+            let delta = event.text("text")
+            guard !delta.isEmpty else { continue }
+            if let index = indexes[id] {
+                summaries[index].text.append(delta)
+            } else {
+                indexes[id] = summaries.count
+                summaries.append(AIReasoningSummary(id: id, text: delta))
+            }
+        }
+        return summaries
+    }
     var status: String {
         guard let event = events.last(where: { $0.type == "status" }), event.data["done"] == .bool(false) else { return "" }
         return event.text("description")
@@ -498,6 +525,7 @@ struct AITrace {
                 }
                 reasoningIndex = nil
             case "reasoning.delta":
+                guard !event.isProviderReasoningSummary else { continue }
                 let delta = event.text("text")
                 if let index = reasoningIndex,
                    case .reasoning(let firstSeq, let text) = entries[index] {

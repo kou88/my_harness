@@ -123,6 +123,20 @@ private struct AIRunMessage: View {
                         .accessibilityIdentifier("AI.runStatus")
                 }.padding(.bottom, 10)
             }
+            let summaries = trace.providerReasoningSummaries
+            if !summaries.isEmpty {
+                AITraceDisclosure(title: "リーズニングサマリー", icon: "sparkle", completed: !run.isActive) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(summaries) { summary in
+                            Text(verbatim: summary.text)
+                                .font(.callout).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.bottom, 8)
+                .accessibilityIdentifier("AI.reasoningSummary")
+            }
             ForEach(timelineSections) { section in
                 switch section {
                 case .activities(let firstSeq, let entries):
