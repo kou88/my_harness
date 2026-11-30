@@ -55,6 +55,7 @@ struct TodayView: View {
                 TodayItemRow(
                     row: row,
                     showsMoveHandle: true,
+                    isCompact: true,
                     onTogglePin: {
                         Task { await state.togglePin(for: row.id) }
                     },
@@ -62,6 +63,7 @@ struct TodayView: View {
                         Task { await state.toggleCompletion(for: row.id) }
                     }
                 )
+                .listRowInsets(TodayItemRow.compactInsets)
                 .dropDestination(for: String.self) { itemIds, _ in
                     guard
                         let itemId = itemIds.first,
@@ -95,11 +97,13 @@ struct TodayView: View {
                 TodayItemRow(
                     row: row,
                     showsMoveHandle: true,
+                    isCompact: true,
                     onTogglePin: nil,
                     onToggle: {
                         Task { await state.toggleCompletion(for: row.id) }
                     }
                 )
+                .listRowInsets(TodayItemRow.compactInsets)
                 .dropDestination(for: String.self) { itemIds, _ in
                     guard
                         let itemId = itemIds.first,
@@ -130,7 +134,7 @@ struct TodayView: View {
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 48)
+        .environment(\.defaultMinListRowHeight, 44)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -185,36 +189,44 @@ struct TodayView: View {
 }
 
 private struct TodayItemRow: View {
+    static let compactInsets = EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let row: TodayItemRowState
     let showsMoveHandle: Bool
+    var isCompact = false
     let onTogglePin: (() -> Void)?
     let onToggle: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: isCompact ? 6 : 12) {
             Image(systemName: row.isCompleted ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
                 .foregroundStyle(row.isCompleted ? .green : .secondary)
-                .frame(width: 28, height: 28)
+                .frame(width: isCompact ? 24 : 28, height: 28)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(row.item.title)
-                    .font(.body)
-                    .strikethrough(row.isCompleted)
-                    .foregroundStyle(row.isCompleted ? .secondary : .primary)
-                    .lineLimit(1)
-
-                ScheduleKindMetaView(item: row.item)
+            if isCompact {
+                title
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    ScheduleKindMetaView(item: row.item)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    ScheduleKindMetaView(item: row.item)
+                }
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
 
             if row.item.scheduleKind == .oneShot, let onTogglePin {
                 Button(action: onTogglePin) {
                     Image(systemName: row.item.isPinned ? "pin.fill" : "pin")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(row.item.isPinned ? .primary : .secondary)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 34, height: isCompact ? 44 : 34)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(row.item.isPinned ? "ピン留めを外す" : "ピン留め")
@@ -224,23 +236,38 @@ private struct TodayItemRow: View {
                 Image(systemName: "line.3.horizontal")
                     .font(.title3)
                     .foregroundStyle(.tertiary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: isCompact ? 30 : 38, height: isCompact ? 44 : 38)
                     .contentShape(Rectangle())
                     .draggable(row.id.uuidString)
                     .accessibilityLabel("移動")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
+        .padding(.vertical, isCompact ? 0 : 6)
+        .frame(minHeight: isCompact ? 44 : nil)
         .contentShape(Rectangle())
         .onTapGesture(perform: onToggle)
         .modifier(ItemRowDragModifier(id: row.id.uuidString, isEnabled: showsMoveHandle))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(row.item.title)
+        .accessibilityValue("\(row.isCompleted ? "完了" : "未完了")、\(scheduleLabel)")
         .accessibilityHint("タップして完了状態を切り替え")
         .accessibilityAction {
             onToggle()
         }
+    }
+
+    private var title: some View {
+        Text(row.item.title)
+            .font(.body)
+            .strikethrough(row.isCompleted)
+            .foregroundStyle(row.isCompleted ? .secondary : .primary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+
+    private var scheduleLabel: String {
+        row.item.scheduleKind == .oneShot ? "単発" : row.item.repeatWeekdaysLabel
     }
 }
 
