@@ -146,6 +146,9 @@ private struct AIRunMessage: View {
                         .accessibilityIdentifier("AI.traceGroup.\(firstSeq)")
                 case .message(let firstSeq, let text):
                     AIChatMessageText(text: text, kind: .markdown, copyID: run.id + ".message.\(firstSeq)", embedsImages: true)
+                        .environment(\.answerImageRetry, { link in
+                            try await state.answerImageRequest(runID: run.id, link: link)
+                        })
                         .padding(.top, 2).padding(.bottom, 8)
                     if run.isActive && "message.\(firstSeq)" == timeline.last?.id {
                         Capsule().fill(AIChatStyle.muted).frame(width: 3, height: 14).padding(.top, -3).padding(.bottom, 8)
