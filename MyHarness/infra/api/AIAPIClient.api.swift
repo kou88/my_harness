@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 @MainActor
 final class AIAPIClient {
@@ -107,6 +108,13 @@ final class AIAPIClient {
         }
         return data
     }
+    func answerImageRequest(runID: String, link: URL) async throws -> URLRequest {
+        let digest = SHA256.hash(data: Data(link.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        var request = try await makeRequest("/runs/\(runID)/images/\(digest)", method: "GET", body: nil)
+        request.setValue("image/*", forHTTPHeaderField: "Accept")
+        return request
+    }
+
     func deleteAttachment(_ id: String) async throws {
         struct Deleted: Decodable { let deleted: Bool }
         let _: Deleted = try await request("/attachments/\(id)", method: "DELETE", body: nil)

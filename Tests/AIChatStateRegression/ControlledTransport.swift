@@ -126,6 +126,9 @@ import Foundation
         attachmentValues[attachment.id] = attachment.data
         return value
     }
+    func answerImageRequest(runID: String, link: URL) async throws -> URLRequest {
+        throw URLError(.notConnectedToInternet)
+    }
     func attachment(_ id: String) async throws -> Data { attachmentValues[id] ?? Data() }
     func deleteAttachment(_ id: String) async throws {}
     func run(_ id: String) async throws -> AIRun {

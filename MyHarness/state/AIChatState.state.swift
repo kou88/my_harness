@@ -275,6 +275,11 @@ final class AIChatState {
         do { attachmentDataById[id] = try await api.attachment(id) }
         catch { if !Task.isCancelled { errorMessage = error.localizedDescription } }
     }
+    func answerImageRequest(runID: String, link: URL) async throws -> URLRequest {
+        guard let api, isSignedIn else { throw URLError(.userAuthenticationRequired) }
+        return try await api.answerImageRequest(runID: runID, link: link)
+    }
+
     func chooseHarness(_ value: AIHarness) {
         guard visible.detail == nil, !isSending, !hasPendingSubmission else { return }
         guard visible.attachments.isEmpty || value == .hermes else {
