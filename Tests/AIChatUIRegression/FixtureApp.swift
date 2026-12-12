@@ -87,7 +87,11 @@ enum AppRoute { case aiConversation(id: String); case articles }
         api.attachmentValues[imageId] = imageData
         api.details[media] = AIConversationDetail(id: media, title: "画像を確認", context: .hermes, createdAt: "test", updatedAt: "test", savedTurns: [], runs: [
             AIRun(id: mediaRun, conversationId: media, hostId: "host", modelId: api.model.id, model: "表示確認モデル", settings: api.model.initialSettings,
-                delivery: .changes, inputText: "画像中央の数字を教えて", attachments: [fixtureAttachment], outputText: "画像中央の数字は **742** です。",
+                delivery: .changes, inputText: "画像中央の数字を教えて", attachments: [fixtureAttachment], outputText: """
+                画像中央の数字は **742** です。
+                ![確認した画像](data:image/jpeg;base64,\(imageData.base64EncodedString()))
+                画像の下にも文章を表示できます。
+                """,
                 status: "completed", cancelRequested: false, lastSeq: 0, error: "", responseId: "", previousResponseId: "", createdAt: "test", updatedAt: "test")])
         let rendering = UUID().uuidString.lowercased(), renderingRun = UUID().uuidString.lowercased()
         api.details[rendering] = AIConversationDetail(id: rendering, title: "コードとMermaid", context: .hermes, createdAt: "test", updatedAt: "test", savedTurns: [], runs: [

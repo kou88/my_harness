@@ -11,6 +11,7 @@ target = project.new_target(:application, 'ChatUIRegression', :ios, '17.0')
 sources = %w[
   MyHarness/domain/ai/AIModels.swift
   MyHarness/infra/media/AIMediaProcessor.swift
+  MyHarness/infra/media/AIChatImageLoader.swift
   MyHarness/domain/ai/AIMessageContent.swift
   MyHarness/domain/ai/AIMarkdownContent.swift
   MyHarness/domain/ai/AICodeSyntax.swift
@@ -27,6 +28,8 @@ sources = %w[
   MyHarness/view/AIChatControls.view.swift
   MyHarness/view/AISharing.view.swift
   MyHarness/view/AIChatMessages.view.swift
+  MyHarness/view/AIChatImage.view.swift
+  MyHarness/view/ZoomableImageViewer.view.swift
   MyHarness/view/AISelectableText.view.swift
   MyHarness/view/AIMermaidCodeBlock.view.swift
   MyHarness/view/ProductOpsMarkdown.view.swift

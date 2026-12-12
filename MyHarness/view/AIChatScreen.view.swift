@@ -31,6 +31,7 @@ struct AIChatScreen: View {
     @Bindable var state: AIChatState
     @Bindable var cronState: AICronState
     let conversationId: String?
+    @AppStorage(AIChatImageLoader.automaticLoadingKey) private var autoLoadImages = true
     @State private var showTemporaryChat = false
     @State private var showSidebar = false
     @State private var showModels = false
@@ -198,6 +199,7 @@ struct AIChatScreen: View {
             Menu {
                 Button("モデル設定", systemImage: "slider.horizontal.3") { showSettings = true }
                     .disabled(state.selectedModel == nil || state.activeRun != nil || state.hasPendingSubmission)
+                Toggle("外部画像を自動で読み込む", isOn: $autoLoadImages)
                 Button("PC管理", systemImage: "power") { showPower = true }
                 Button("GPUの実行枠", systemImage: "cpu") { showInference = true }
             } label: {
