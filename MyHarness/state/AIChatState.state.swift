@@ -18,6 +18,7 @@ final class AIChatState {
         var loadGeneration = 0
         var pending: Pending?
         var harness: AIHarness = .deepseek
+        var dshAccess: DSHAccess = .internet
         var repository: AIRepositorySelection = .unselected
         var delivery: AIDelivery = .changes
         var activeRun: AIRun? { detail?.runs.last(where: { $0.isActive }) }
@@ -149,6 +150,13 @@ final class AIChatState {
 
     var detail: AIConversationDetail? { visible.detail }
     var harness: AIHarness { visible.detail?.context.harness ?? visible.harness }
+    var dshAccess: DSHAccess {
+        get { visible.dshAccess }
+        set {
+            guard harness == .deepseek, activeRun == nil, !isSending, !hasPendingSubmission else { return }
+            visible.dshAccess = newValue
+        }
+    }
     var repositorySelection: AIRepositorySelection { visible.repository }
     var delivery: AIDelivery {
         get { visible.delivery }
@@ -273,6 +281,7 @@ final class AIChatState {
             errorMessage = "画像・動画を削除してからハーネスを切り替えてください。"
             return
         }
+        if value != .deepseek { visible.dshAccess = .internet }
         visible.harness = value
         if value != .opencode { visible.delivery = .changes }
     }
@@ -461,7 +470,8 @@ final class AIChatState {
             let title = text.isEmpty ? (session.attachments.contains(where: { $0.kind == .video }) ? "動画について" : "画像について") : String(text.prefix(80))
             session.pending = Pending(conversationId: id, title: title, isNew: conversationId == nil,
                 context: context, submission: AIAPIClient.Submission(id: UUID().uuidString.lowercased(), modelId: selectedModel.id, inputText: text,
-                    settings: settings, delivery: session.delivery, attachmentIds: session.attachments.map(\.id)), uploads: session.attachments)
+                    settings: settings, delivery: session.delivery, attachmentIds: session.attachments.map(\.id),
+                    dshAccess: (session.detail?.context.harness ?? session.harness) == .deepseek ? session.dshAccess : nil), uploads: session.attachments)
             sessions[id] = session
             if session === newSession { newSession = Session(); configureNew(newSession) }
         }

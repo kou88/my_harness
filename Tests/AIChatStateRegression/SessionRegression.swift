@@ -9,8 +9,14 @@ import Foundation
         let model = temporaryAPI.model
         temporary.choose(model)
         let child = temporary.temporaryState()
+        precondition(child.dshAccess == .internet)
+        child.dshAccess = .host
+        precondition(temporary.dshAccess == .internet)
         child.composerText = "一時会話"
         guard let id = await child.send(conversationId: nil) else { fatalError("一時会話を送信できません") }
+        precondition(temporaryAPI.lastAccess == .host)
+        child.dshAccess = .search
+        precondition(child.dshAccess == .host)
         let beforeSave = try await temporaryAPI.conversations()
         precondition(beforeSave.isEmpty && temporary.conversations.isEmpty && child.detail?.context == .deepseek)
         child.composerText = "次の質問"
