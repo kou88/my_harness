@@ -8,7 +8,8 @@ import Foundation
 }
 @MainActor final class AIAPIClient {
     enum APIError: Error { case response(Int, String) }
-    struct Submission { let id: String; let modelId: String; let inputText: String; let settings: AISettings; let delivery: AIDelivery; let attachmentIds: [String] }
+    struct Submission { let id: String; let modelId: String; let inputText: String; let settings: AISettings; let delivery: AIDelivery; let attachmentIds: [String]; let dshAccess: DSHAccess? }
+    private(set) var lastAccess: DSHAccess?
     let model = AIModel(harnesses: [.hermes, .deepseek, .opencode], id: "regression-model", hostId: "host", hostName: "host", model: "test", name: "test", online: true,
         contextLengths: [65536], maxOutputTokens: 32768, reasoningEfforts: ["low"], reasoningBudgets: ["low": 512],
         initialSettings: AISettings(contextLength: 65536, maxOutputTokens: 1024, reasoningEffort: "low"), inputModalities: [.text, .image, .video],
@@ -109,6 +110,7 @@ import Foundation
         return snapshot
     }
     func send(conversation: String, submission: Submission) async throws -> AIRun {
+        lastAccess = submission.dshAccess
         if pauseSend { await withCheckedContinuation { sendWaiter = $0 } }
         let run = AIRun(id: submission.id, conversationId: conversation, hostId: "host", modelId: model.id, model: model.model,
             settings: submission.settings, delivery: submission.delivery, inputText: submission.inputText,

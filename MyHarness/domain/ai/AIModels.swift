@@ -7,6 +7,25 @@ enum AIHarness: String, Codable, CaseIterable, Identifiable {
     var symbol: String { switch self { case .hermes: "sparkles"; case .deepseek: "brain"; case .opencode: "chevron.left.forwardslash.chevron.right" } }
     var summary: String { self == .opencode ? "repoの実装・PR" : "チャット・ツール" }
 }
+enum DSHAccess: String, Codable, CaseIterable, Identifiable {
+    case search, internet, host
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .search: "検索のみ"
+        case .internet: "インターネット可"
+        case .host: "ホストOS直接"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .search: "magnifyingglass"
+        case .internet: "globe"
+        case .host: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
 enum AIDelivery: String, Codable, CaseIterable, Identifiable {
     case changes, draftPR = "draft_pr"
     var id: String { rawValue }

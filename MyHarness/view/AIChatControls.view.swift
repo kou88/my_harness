@@ -13,6 +13,7 @@ struct AIChatComposer: View {
     @State private var imagePickerPresented = false
     @State private var videoPickerPresented = false
     @State private var loadingMedia = false
+    @State private var confirmHost = false
     private var modelLocked: Bool { state.activeRun != nil || state.hasPendingSubmission || state.isSending }
     private var acceptsImages: Bool { state.harness == .hermes && state.selectedModel?.accepts(.image) == true }
     private var acceptsVideo: Bool { state.harness == .hermes && state.selectedModel?.accepts(.video) == true }
@@ -20,7 +21,33 @@ struct AIChatComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if state.harness == .opencode {
+            if state.harness == .deepseek {
+                HStack {
+                    Label("DSH 権限", systemImage: "shield").foregroundStyle(AIChatStyle.muted)
+                    Spacer()
+                    Menu {
+                        ForEach(DSHAccess.allCases) { level in
+                            Button {
+                                if level == .host { confirmHost = true }
+                                else { state.dshAccess = level }
+                            } label: {
+                                Label(level.name, systemImage: state.dshAccess == level ? "checkmark" : level.symbol)
+                            }
+                        }
+                    } label: {
+                        Label(state.dshAccess.name, systemImage: state.dshAccess.symbol)
+                        Image(systemName: "chevron.down")
+                    }
+                    .foregroundStyle(state.dshAccess == .host ? Color.orange : Color.accentColor)
+                    .disabled(modelLocked).accessibilityIdentifier("AI.dshAccess")
+                    .alert("ホストOSで直接実行しますか？", isPresented: $confirmHost) {
+                        Button("キャンセル", role: .cancel) {}
+                        Button("直接実行を許可", role: .destructive) { state.dshAccess = .host }
+                    } message: {
+                        Text("この会話では、AIがPCのログインユーザー権限でコマンドを実行し、ファイルの変更・削除や外部送信ができます。権限を切り替えるかアプリを終了するまで有効です。")
+                    }
+                }.font(.subheadline).padding(.horizontal, 14).padding(.top, 8)
+            } else if state.harness == .opencode {
                 HStack {
                     Label("OpenCode", systemImage: AIHarness.opencode.symbol).font(.caption).foregroundStyle(AIChatStyle.muted)
                     Spacer()

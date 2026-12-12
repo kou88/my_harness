@@ -24,6 +24,7 @@ final class AIAPIClient {
         let settings: AISettings
         let delivery: AIDelivery
         let attachmentIds: [String]
+        let dshAccess: DSHAccess?
     }
     private let config: ActionInboxConfig
     private let authSession: CognitoAuthSession
