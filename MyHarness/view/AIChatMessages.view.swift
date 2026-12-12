@@ -145,7 +145,7 @@ private struct AIRunMessage: View {
                         .padding(.bottom, 8)
                         .accessibilityIdentifier("AI.traceGroup.\(firstSeq)")
                 case .message(let firstSeq, let text):
-                    AIChatMessageText(text: text, kind: .markdown, copyID: run.id + ".message.\(firstSeq)")
+                    AIChatMessageText(text: text, kind: .markdown, copyID: run.id + ".message.\(firstSeq)", embedsImages: true)
                         .padding(.top, 2).padding(.bottom, 8)
                     if run.isActive && "message.\(firstSeq)" == timeline.last?.id {
                         Capsule().fill(AIChatStyle.muted).frame(width: 3, height: 14).padding(.top, -3).padding(.bottom, 8)
@@ -287,6 +287,7 @@ struct AIChatMessageText: View {
     let text: String
     let kind: AISelectableText.Kind
     let copyID: String
+    var embedsImages = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -295,7 +296,7 @@ struct AIChatMessageText: View {
                 case .text(let prose):
                     if !prose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         if kind == .markdown {
-                            AIChatMarkdownText(markdown: prose)
+                            AIChatMarkdownText(markdown: prose, embedsImages: embedsImages)
                         } else {
                             AISelectableText(text: prose.trimmingCharacters(in: .newlines), kind: kind)
                         }
@@ -314,15 +315,18 @@ struct AIChatMessageText: View {
 
 private struct AIChatMarkdownText: View {
     let markdown: String
+    let embedsImages: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(AIMarkdownContent.parse(markdown)) { part in
+            ForEach(AIMarkdownContent.parse(markdown, embedsImages: embedsImages)) { part in
                 switch part.kind {
                 case .markdown(let text):
                     AISelectableText(text: text, kind: .markdown)
                 case .table(let table):
-                    AIMarkdownTableView(table: table)
+                    AIMarkdownTableView(table: table, embedsImages: embedsImages)
+                case .image(let image):
+                    AIChatImage(embed: image).id(image.source)
                 }
             }
         }
@@ -331,6 +335,7 @@ private struct AIChatMarkdownText: View {
 
 private struct AIMarkdownTableView: View {
     let table: AIMarkdownContent.Table
+    let embedsImages: Bool
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -363,7 +368,18 @@ private struct AIMarkdownTableView: View {
     }
 
     private func cell(_ source: String, column: Int, isHeader: Bool) -> some View {
-        Text(inlineMarkdown(source))
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(AIMarkdownContent.fragments(source, embedsImages: embedsImages)) { part in
+                switch part.kind {
+                case .markdown(let text):
+                    Text(inlineMarkdown(text))
+                case .image(let image):
+                    AIChatImage(embed: image).id(image.source).frame(width: 160)
+                case .table:
+                    EmptyView()
+                }
+            }
+        }
             .font(.system(size: 14, weight: isHeader ? .semibold : .regular))
             .foregroundStyle(.primary)
             .lineSpacing(2)

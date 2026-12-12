@@ -2,13 +2,24 @@ import SwiftUI
 import UIKit
 
 struct ZoomableImageViewer: View {
-    let sourceURL: URL
+    private let sourceURL: URL?
     let accessibilityLabel: String
 
     @Environment(\.dismiss) private var dismiss
     @State private var loadState: ZoomableImageLoadState = .loading
     @State private var dismissalOffset: CGFloat = 0
     @State private var isClosing = false
+
+    init(sourceURL: URL, accessibilityLabel: String) {
+        self.sourceURL = sourceURL
+        self.accessibilityLabel = accessibilityLabel
+    }
+
+    init(image: UIImage, accessibilityLabel: String) {
+        sourceURL = nil
+        self.accessibilityLabel = accessibilityLabel
+        _loadState = State(initialValue: .loaded(image))
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -79,6 +90,7 @@ struct ZoomableImageViewer: View {
     }
 
     private func loadImage() async {
+        guard let sourceURL else { return }
         loadState = .loading
 
         do {

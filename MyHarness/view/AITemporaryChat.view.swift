@@ -102,7 +102,7 @@ struct AITemporaryTurnView: View {
                     .padding(12).background(AIChatStyle.bubble, in: RoundedRectangle(cornerRadius: 18))
             }
             Text(turn.model).font(.caption.bold()).foregroundStyle(.secondary)
-            AIChatMessageText(text: turn.outputText, kind: .markdown, copyID: turn.id + ".output")
+            AIChatMessageText(text: turn.outputText, kind: .markdown, copyID: turn.id + ".output", embedsImages: true)
             Button { UIPasteboard.general.string = turn.outputText } label: { Image(systemName: "doc.on.doc") }
                 .font(.caption).buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("回答をコピー")
         }
